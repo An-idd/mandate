@@ -4,8 +4,8 @@
 
 ## 当前状态
 
-> 下一个 milestone: M1（core: token 铸造/校验/衰减）
-> 最近交接: docs/HANDOFF.md — M0 脚手架完成（2026-08-18）
+> 下一个 milestone: M2（compiler: policy 双编译）
+> 最近交接: docs/HANDOFF.md — M1 core 完成（2026-08-18）
 
 ---
 
@@ -20,11 +20,11 @@
 
 ## M1 — core: token 铸造/校验/衰减（1-2 天）
 
-- [ ] canonicalize + mint + verify，覆盖 VerifyFailure 全部分支
-- [ ] attenuate 及其错误分支（延长 TTL、空操作等被拒）
-- [ ] checkCaveats：全部 caveat kind 的正反用例；path_prefix 必须覆盖 `../`、绝对路径、前缀相似（/workspace-evil）三类攻击用例
-- [ ] fast-check 性质测试 P1–P4（见 SPEC 1.3）
-- [ ] Trace 事件类型 + serialize/parse + 向后兼容测试（多余字段可解析）
+- [x] canonicalize + mint + verify，覆盖 VerifyFailure 全部分支
+- [x] attenuate 及其错误分支（延长 TTL、空操作等被拒）
+- [x] checkCaveats：全部 caveat kind 的正反用例；path_prefix 必须覆盖 `../`、绝对路径、前缀相似（/workspace-evil）三类攻击用例
+- [x] fast-check 性质测试 P1–P4（见 SPEC 1.3）
+- [x] Trace 事件类型 + serialize/parse + 向后兼容测试（多余字段可解析）
 
 验收：`pnpm -F @mandate/core test` 全绿；token/caveat 相关文件分支覆盖 100%（vitest coverage 报告为证）；性质测试各跑 ≥ 1000 case。
 

@@ -1,1 +1,13 @@
 export const PACKAGE_NAME = '@mandate/core';
+
+export * from './types.js';
+export { canonicalize } from './canonicalize.js';
+export { checkCaveats } from './caveats.js';
+export { mint, verify, attenuate, type MintParams } from './token.js';
+export {
+  TRACE_EVENT_KINDS,
+  traceEventSchema,
+  serializeEvent,
+  parseEvent,
+  type TraceEvent,
+} from './trace.js';

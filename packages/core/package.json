@@ -7,7 +7,12 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
-  "dependencies": {}
+  "devDependencies": {
+    "fast-check": "^4.9.0"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  }
 }

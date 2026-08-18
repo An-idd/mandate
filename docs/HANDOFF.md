@@ -30,3 +30,51 @@ vitest / oxlint / prettier 就位，GitHub Actions CI（install → check → te
 先加 `zod`、`fast-check` 两个依赖。注意 PLAN 的验收要求 token/caveat 相关文件**分支覆盖 100%**，
 `@vitest/coverage-v8` 已装好，跑 `pnpm -F @mandate/core exec vitest run --coverage` 即可出报告
 （覆盖率阈值还没配，M1 里在 core 加一个 vitest.config.ts 设 thresholds）。
+
+---
+
+## M1 — core: token 铸造/校验/衰减（2026-08-18）
+
+### 本次做了什么
+
+严格 TDD：先写 121 条全红的测试和只有类型 + `throw new Error('not implemented')` 的桩，
+确认清单后再实现。最终 `packages/core` 157 个测试全绿，
+`canonicalize / caveats / token / trace / types` 五个文件语句·分支·函数·行覆盖率全 100%
+（阈值已写进 `packages/core/vitest.config.ts`，`pnpm -F @mandate/core test` 自带 `--coverage`，
+掉到 100% 以下 CI 直接红）。性质测试 P1–P4 共 9 条，每条 `numRuns: 1000`。
+
+源文件：`canonicalize.ts`（确定性 JSON）、`caveats.ts`（`parseCaveat` + `checkCaveats`）、
+`token.ts`（`uuidv7` / `sign` / `mint` / `verify` / `attenuate`）、`trace.ts`（zod schema +
+`serializeEvent` / `parseEvent`）、`types.ts`（纯类型 + `ok`/`err`）。
+`testkit.ts` 里的 `forge()` 用独立复算的 HMAC 伪造"签名合法但内容非法"的凭证——
+故意不复用实现的 `sign()`，这样签名算法本身也有一份独立对照。
+
+### 关键决定（都进了 ADR，不要靠读代码复原）
+
+- **ADR-0002**：`arg_matches` 的 ReDoS 防护。不引 re2，改用 pattern ≤ 256 字符 +
+  嵌套量词静态探测（`(a+)+` 这类直接拒）+ 待匹配值 ≤ 4096 字符。
+  探测是正则启发式，代码里有 `ponytail:` 注释标了升级路径。
+- **ADR-0003**：core API 的 10 条语义细节（过期边界取严、verify 检查顺序、
+  mint 抛错不返回 Result、path_prefix 纯字符串比较、失败码集合、uuid v7 自实现等）。
+- **SPEC 已同步**：`attenuate` 加了可选第四参 `{ now?: Date }`（注入时钟，默认真实时间），
+  `CaveatViolation` / `AttenuateFailure` 两个类型补进 §1.2，§7 的正则 DoS 开放问题标记为已决。
+  没有让代码与 SPEC 静默分叉。
+
+### 坑
+
+- **`attenuate` 必须能注入时钟**。最初按 SPEC 三参签名写，测试里 token 铸造在
+  `2026-01-01`，真实时钟已经是 8 月，`verify` 直接判过期 → 全部 `SOURCE_INVALID`。
+  加可选第四参解决，测试一律显式传 `{ now: NOW }`。
+- **`NaN` 进不了 token**。原本给 `max_calls` 写了 `Number.NaN` 的非法值用例，
+  但 `canonicalize` 遇非有限数就抛，JSON 也表示不了——这个分支在线上不可达，已从用例里删掉并注明。
+- **fast-check v4 删了 `hexaString`**，`base64String` 还要求长度是 4 的倍数。
+- **v8 覆盖率会把 `?? ` 和 `|| ` 的短路当分支**。补最后几条测试时顺带补出了几个真正的
+  fail-closed 用例（`callCount` 返回负数、`ctx.now` 是 Invalid Date、args 上挂恶意 getter）。
+- **prettier 默认 printWidth 80** 把实现挤得很碎，已改成 100。
+
+### 下一步（M2）
+
+`packages/compiler`：policy YAML 的 zod schema + `compile()`。
+`yaml` 包还没装。`zod` 已在 core（可直接复用 `Caveat` 类型做 policy 里 caveat 的校验，
+别再写一份平行定义）。注意验收里那条"contextText 中不存在任何未在 grants/denied 出现的工具名"
+要用测试断言，不是靠人看。

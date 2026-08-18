@@ -71,17 +71,33 @@ type VerifyFailure =
   | { code: "MALFORMED"; detail: string };
 
 // 衰减：只能加 caveat / 缩短过期。返回新 token（parent 指向原 jti），需要 secret 重签
+// 第四参为可选注入时钟，默认真实时间（ADR-0003）
 function attenuate(token: MandateToken, add: {
   caveats?: Caveat[];
   ttlMs?: number;   // 只允许 <= 剩余 TTL，否则返回错误
-}, secret: Buffer): Result<MandateToken, AttenuateFailure>;
+}, secret: Buffer, ctx?: { now?: Date }): Result<MandateToken, AttenuateFailure>;
+
+type AttenuateFailure =
+  | { code: "TTL_EXTENDS" } | { code: "NO_OP" }
+  | { code: "UNKNOWN_CAVEAT"; kind: string }
+  | { code: "MALFORMED"; detail: string }
+  | { code: "SOURCE_INVALID"; detail: string };
 
 // caveat 对具体调用参数的求值。纯函数
 function checkCaveats(caveats: Caveat[], call: {
   tool: string;
   args: Record<string, unknown>;
-  pathArgs: string[];          // 由工具注册表声明哪些参数是路径（见 2.1）
+  pathArgs: readonly string[];  // 由工具注册表声明哪些参数是路径（见 2.1）
 }): Result<void, CaveatViolation>;
+
+type CaveatViolation =
+  | { code: "PATH_ESCAPE"; kind: "path_prefix"; arg: string }
+  | { code: "ARG_MISMATCH"; kind: "arg_equals" | "arg_matches"; key: string }
+  | { code: "ARG_MISSING"; kind: "arg_equals" | "arg_matches" | "path_prefix"; key: string }
+  | { code: "BAD_PATTERN"; kind: "arg_matches"; detail: string }
+  | { code: "ARG_TOO_LONG"; kind: "arg_matches"; key: string }
+  | { code: "UNKNOWN_CAVEAT"; kind: string }
+  | { code: "MALFORMED_CAVEAT"; detail: string };
 ```
 
 ### 1.3 必须成立的性质（用 fast-check 写性质测试）
@@ -268,5 +284,5 @@ demo 同时是集成测试（vitest 跑同一套剧本）。
 ## 7. 开放问题（遇到时在 docs/ADR/ 记录决定，不要静默选择）
 
 - readOnly 工具是否允许读工作区之外（当前倾向：默认不允许，policy 显式开）
-- arg_matches 的正则 DoS 防护（考虑 re2 或长度上限）
+- ~~arg_matches 的正则 DoS 防护~~ → 已决，见 ADR-0002（长度上限 + 嵌套量词静态探测，不引 re2）
 - trace 文件的滚动与归档策略
