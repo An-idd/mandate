@@ -66,8 +66,8 @@
 
 ## M6 — 加固与收尾（1 天）
 
-- [ ] 变异测试抽查：手工注释掉 verify 中任意一个检查，确认至少一个测试失败（对 6 个关键检查逐一做）
-- [ ] docs/THREAT-MODEL.md：列出 Phase 1 已防/未防的攻击面（未防的诚实写明，如 gateway 进程本身被攻破）
+- [x] 变异测试抽查：手工注释掉 verify 中任意一个检查，确认至少一个测试失败（对 6 个关键检查逐一做）→ `pnpm mutation-check`，报告见 docs/MUTATION-REPORT.md
+- [x] docs/THREAT-MODEL.md：列出 Phase 1 已防/未防的攻击面（未防的诚实写明，如 gateway 进程本身被攻破）
 - [ ] docs/ADR/ 补齐开发中做过的所有决定
 - [ ] HANDOFF.md 汇总，标注 Phase 2（信用账本）的接入点
 

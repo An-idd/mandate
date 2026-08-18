@@ -288,3 +288,48 @@ gateway 的 `runIntent` 要接回工具注册表里的 handler ——
 - `docs/THREAT-MODEL.md`：ADR-0005 的"留给 M6 威胁模型的两条未防"已经写好了
   （trace 不 fsync、check-to-use TOCTOU），直接搬过去再补齐其余。
 - ADR 已有 0001–0007，M6 只需检查有没有遗漏的决定。
+
+---
+
+## M6（进行中）— 变异测试抽查 + 威胁模型（2026-08-18）
+
+M6 四项里做完前两项，后两项（ADR 补齐、HANDOFF 汇总 + Phase 2 接入点）还没做。
+
+### 变异测试抽查
+
+`pnpm mutation-check`（脚本 `scripts/mutation-check.mjs`，跑完自动还原并重新构建）
+逐一把 `core.verify` 的六个关键检查改成永不触发。**七条变异全部被杀死**，
+详表在 [MUTATION-REPORT.md](MUTATION-REPORT.md)。
+
+两个关于测试基建本身的发现，比变异结果本身更值得记：
+
+1. **跨包验证必须先构建**。第一版脚本只改源码就跑 gateway 测试，六条变异的 gateway
+   红数全是 0——不是 gateway 没测到，是它通过 `dist` 引用 core，压根还在跑旧代码。
+   现在每条变异后先 `tsc -b`。将来任何"改 A 包验证 B 包"的操作都要注意这一条。
+2. **`pnpm replay` 抓不到签名校验被删**（实测零 diff）。五个剧本里没有伪造凭证的路径，
+   所以那条校验删了也看不出差别。replay 是**行为基线**不是安全预言机——
+   它抓得住 caveat 限额/路径前缀/原因码/事件顺序的变化（M5 有常驻测试验证灵敏度），
+   抓不住"某条校验被删而剧本恰好不触发它"。守签名的是单测与恶意剧本（M2 变异下红了 16 个）。
+
+M1a（删掉结构校验）是**等价变异**：删掉之后 `parsed.value` 是 undefined，
+`signatureMatches` 解构即抛，被 fail-closed 的 catch 兜成 `MALFORMED`，对外行为不变。
+实测四种畸形输入仍全部被拒。为确认结构校验真有人守，另加 M1b（改成 `return ok(undefined)`
+的真 fail-open），立刻红 15 个。
+
+### 威胁模型
+
+[THREAT-MODEL.md](THREAT-MODEL.md)：信任模型 + 四层"已防"（凭证 / 参数 / 事务 / 审批账本）
+逐条链接到测试文件，加八条"未防"。
+
+写的过程中发现 Hard rule #1（零密钥）**没有任何自动化守卫**，只靠代码审查。
+既然成本只有一个测试文件，就直接补上了而不是列进"未防"：
+[hard-rules.test.ts](../examples/e2e-demo/src/hard-rules.test.ts) 扫
+core/workspace/compiler/demo 的源码，断言零 `process.env` 读取、密钥字面量必须 `TEST_` 前缀。
+两条断言都做了变异验证（往 core 里塞 `process.env`、把假密钥改成 `sk_live_`，各自都红）。
+第三条测试断言"扫描确实读到了文件"——防止路径写错导致空数组恒等于空数组。
+
+### 剩下的两项
+
+- **ADR 补齐**：现有 0001–0007。需要过一遍看有没有做过但没记的决定。
+- **HANDOFF 汇总 + Phase 2 接入点**：ADR-0005 已经预埋了"账本 vs 登记簿"在信用账本上的复用，
+  ADR-0007 预埋了"基线会红一次"，THREAT-MODEL §2.1 预埋了非对称签名的切换点。

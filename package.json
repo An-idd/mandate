@@ -13,7 +13,8 @@
     "check": "oxlint --deny-warnings && tsc -b && prettier --check .",
     "format": "prettier --write .",
     "demo:gateway": "pnpm -F @mandate/example-e2e demo",
-    "replay": "pnpm -F @mandate/example-e2e replay"
+    "replay": "pnpm -F @mandate/example-e2e replay",
+    "mutation-check": "node scripts/mutation-check.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
