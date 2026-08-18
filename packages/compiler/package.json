@@ -7,9 +7,11 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@mandate/core": "workspace:*"
+    "@mandate/core": "workspace:*",
+    "yaml": "^2.9.0",
+    "zod": "^4.4.3"
   }
 }

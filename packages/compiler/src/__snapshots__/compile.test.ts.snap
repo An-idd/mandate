@@ -1,0 +1,40 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`contextText — 唯一事实来源约束 > docs-only 的 contextText 快照 1`] = `
+"# 本次任务的权限说明（task_class: docs-only）
+
+所有凭证在 30 分钟后失效。
+
+## 你可以使用的工具
+
+- fs.read：路径必须在 /ws/docs 之内；只读，不得写入。
+- fs.write：路径必须在 /ws/docs 之内；最多调用 20 次。
+
+## 你没有的权限
+
+- shell.exec：文档任务不需要执行命令，若确有需要请申请豁免
+
+如需临时豁免，调用 mandate.request_exception，并自带最小化 scope（工具名、caveats、ttlMs）。
+
+被拒绝的调用不消耗配额，但会被记录。"
+`;
+
+exports[`contextText — 唯一事实来源约束 > refactor 的 contextText 快照 1`] = `
+"# 本次任务的权限说明（task_class: refactor）
+
+所有凭证在 1 小时后失效。
+
+## 你可以使用的工具
+
+- fs.read：路径必须在 /ws 之内；只读，不得写入。
+- fs.write：路径必须在 /ws 之内；最多调用 50 次。
+- shell.exec：参数 bin 必须匹配正则 ^(pytest|ruff|git)$；最多调用 30 次。
+
+## 你没有的权限
+
+- git.push：推送需人工批准，调用 mandate.request_exception 并说明理由
+
+如需临时豁免，调用 mandate.request_exception，并自带最小化 scope（工具名、caveats、ttlMs）。
+
+被拒绝的调用不消耗配额，但会被记录。"
+`;

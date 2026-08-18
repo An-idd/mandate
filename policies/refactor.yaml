@@ -1,0 +1,20 @@
+# 重构类任务：可读写工作区、可跑测试与 lint，不可推送
+task_class: refactor
+tools:
+  - name: fs.read
+    caveats: [{ kind: path_prefix, value: '{workspace}' }]
+    read_only: true
+  - name: fs.write
+    caveats:
+      - { kind: path_prefix, value: '{workspace}' }
+      - { kind: max_calls, value: 50 }
+  - name: shell.exec
+    caveats:
+      - { kind: arg_matches, key: bin, pattern: '^(pytest|ruff|git)$' }
+      - { kind: max_calls, value: 30 }
+  - name: git.push
+    granted: false
+    hint: '推送需人工批准，调用 mandate.request_exception 并说明理由'
+verifiers:
+  - { name: tests, cmd: ['pnpm', 'test'], timeoutMs: 300000 }
+ttl_ms: 3600000

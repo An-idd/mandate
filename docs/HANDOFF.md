@@ -78,3 +78,48 @@ vitest / oxlint / prettier 就位，GitHub Actions CI（install → check → te
 `yaml` 包还没装。`zod` 已在 core（可直接复用 `Caveat` 类型做 policy 里 caveat 的校验，
 别再写一份平行定义）。注意验收里那条"contextText 中不存在任何未在 grants/denied 出现的工具名"
 要用测试断言，不是靠人看。
+
+---
+
+## M2 — compiler: policy 双编译（2026-08-18）
+
+### 本次做了什么
+
+`packages/compiler` 41 个测试全绿，`policy.ts` / `compile.ts` 覆盖率全 100%
+（阈值同 core，写在 `packages/compiler/vitest.config.ts`）。
+`policies/` 下有 `refactor.yaml`（SPEC §4.1 的例子，逐字对齐）和 `docs-only.yaml`
+（只有 fs.read/fs.write，路径限死 `{workspace}/docs`，shell.exec 明确 denied）。
+
+- `policy.ts`：YAML → zod strictObject → `Policy`。caveat 位置直接调 core 的
+  `parseCaveat`，不写第二份 schema。报错走 `z.prettifyError`，点名到具体字段。
+- `compile.ts`：`compile(policy, {workspace})` → `{grants, denied, contextText, verifiers}`。
+  `contextText` 由 `renderContext(taskClass, ttlMs, grants, denied)` 生成，
+  函数签名里根本拿不到 policy，从结构上就写不出平行文案。
+
+### 唯一事实来源约束是怎么落地的
+
+三层：
+
+1. `renderContext` 只接受 grants/denied，接触不到 policy 原文。
+2. `describe(caveat)` 是穷尽 switch，新增 caveat kind 而不写中文说法，TypeScript 直接报错。
+3. 不变量测试：从 contextText 正则抠出所有点分标识符，逐个断言属于
+   grants ∪ denied ∪ {META_TOOL}。**已做变异验证**——在模板里塞一句
+   "紧急情况可用 fs.chmod"，这条测试立刻红（连带两个快照），还原后恢复绿。
+
+`META_TOOL`（`mandate.request_exception`）是唯一白名单项，理由见 ADR-0004 第 6 条。
+
+### 坑
+
+- **zod 4 的 `superRefine` 换成了 `.check()`**，issue 要自己 push 且必须带 `input`。
+- **`z.unknown().transform()` 里报错要用 `ctx.addIssue` + 返回 `z.NEVER`**，
+  直接 throw 会变成未捕获异常而不是可读的校验错误。
+- `compile` 里 workspace 归一化的 `|| '/'` 分支（workspace 就是根目录）是最后一个
+  没覆盖到的分支，补了一条 `/` 的用例才到 100%。
+- SPEC §4.2 的 grants 少了 `readOnly`，不补的话 gateway 得再解析一遍 YAML。已加进 SPEC + ADR-0004。
+
+### 下一步（M3）
+
+`packages/gateway`：七步管道。`compile()` 的输出直接喂给它——
+`grants` 逐条 `mint`，`readOnly` 进工具注册表，`verifiers` 转手给 workspace。
+注意 SPEC §2.2 第 5 步的 realpath 断言是 gateway 的活，core 的 `path_prefix`
+只做纯字符串比较（ADR-0003 第 5 条），symlink 逃逸用例必须在 gateway 这层写。

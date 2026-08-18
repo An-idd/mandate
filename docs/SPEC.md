@@ -243,15 +243,20 @@ ttl_ms: 3600000
 ### 4.2 双编译输出
 
 ```typescript
+// policy 已过 schema，这里的失败都是编排错误 → 直接抛（ADR-0004）
 function compile(policy: Policy, ctx: { workspace: string }): {
-  grants: Array<{ tool: string; caveats: Caveat[]; ttlMs: number }>; // 交给 mint
+  // readOnly 透传自 policy 的 read_only，供 gateway 建工具注册表（ADR-0004）
+  grants: Array<{ tool: string; caveats: Caveat[]; ttlMs: number; readOnly: boolean }>;
   denied: Array<{ tool: string; hint: string }>;
   contextText: string;   // 注入 agent system prompt 的中文说明，见模板
   verifiers: VerifierSpec[];
 }
 ```
 
+`{workspace}` 占位符只在 `path_prefix` 的 value 里替换；替换后仍残留 `{...}` 即抛错（ADR-0004）。
+
 contextText 模板要求：逐工具说明"可以做什么 + 限额"，逐 denied 工具说明"没有此权限 + 如何申请"，结尾固定一句"被拒绝的调用不消耗配额，但会被记录"。**唯一事实来源约束：contextText 只能由 grants/denied 生成，禁止手写平行文案。**
+唯一例外是内建元工具名 `mandate.request_exception`（SPEC §2.4），它以常量 `META_TOOL` 参与生成，不变量测试据此放行。
 
 ---
 

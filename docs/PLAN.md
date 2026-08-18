@@ -4,8 +4,8 @@
 
 ## 当前状态
 
-> 下一个 milestone: M2（compiler: policy 双编译）
-> 最近交接: docs/HANDOFF.md — M1 core 完成（2026-08-18）
+> 下一个 milestone: M3（gateway: 执行管道）
+> 最近交接: docs/HANDOFF.md — M2 compiler 完成（2026-08-18）
 
 ---
 
@@ -30,10 +30,10 @@
 
 ## M2 — compiler: policy 双编译（1 天）
 
-- [ ] policy YAML 的 zod schema 与解析，非法 policy 报错信息可读
-- [ ] compile()：grants / denied / verifiers / contextText
-- [ ] contextText 快照测试 + "从 grants 反向生成"约束的单测（改 grants 必致 contextText 变化）
-- [ ] policies/ 下提供 refactor.yaml、docs-only.yaml 两个示例（后者只有 fs.read/fs.write 且路径限 docs/）
+- [x] policy YAML 的 zod schema 与解析，非法 policy 报错信息可读
+- [x] compile()：grants / denied / verifiers / contextText
+- [x] contextText 快照测试 + "从 grants 反向生成"约束的单测（改 grants 必致 contextText 变化）
+- [x] policies/ 下提供 refactor.yaml、docs-only.yaml 两个示例（后者只有 fs.read/fs.write 且路径限 docs/）
 
 验收：示例 policy 编译产物与 SPEC 4.1/4.2 一致；contextText 中不存在任何未在 grants/denied 出现的工具名（用测试断言）。
 

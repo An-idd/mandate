@@ -1,0 +1,16 @@
+# 只改文档：读写都限死在 docs/ 下，没有 shell
+task_class: docs-only
+tools:
+  - name: fs.read
+    caveats: [{ kind: path_prefix, value: '{workspace}/docs' }]
+    read_only: true
+  - name: fs.write
+    caveats:
+      - { kind: path_prefix, value: '{workspace}/docs' }
+      - { kind: max_calls, value: 20 }
+  - name: shell.exec
+    granted: false
+    hint: '文档任务不需要执行命令，若确有需要请申请豁免'
+verifiers:
+  - { name: docs-build, cmd: ['pnpm', 'run', 'docs:check'], timeoutMs: 60000 }
+ttl_ms: 1800000
