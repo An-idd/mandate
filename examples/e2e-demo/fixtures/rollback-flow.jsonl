@@ -1,0 +1,7 @@
+{"event":"mint","jti":"jti#1","seq":0,"taskClass":"demo","taskId":"rollback-flow","tool":"fs.read"}
+{"event":"mint","jti":"jti#2","seq":1,"taskClass":"demo","taskId":"rollback-flow","tool":"fs.write"}
+{"event":"mint","jti":"jti#3","seq":2,"taskClass":"demo","taskId":"rollback-flow","tool":"shell.exec"}
+{"event":"call","jti":"jti#2","seq":3,"taskClass":"demo","taskId":"rollback-flow","tool":"fs.write"}
+{"event":"ok","jti":"jti#2","seq":4,"taskClass":"demo","taskId":"rollback-flow","tool":"fs.write"}
+{"event":"verify","meta":{"exitCode":"1"},"reason":"failed","seq":5,"taskClass":"demo","taskId":"rollback-flow","tool":"no-broken-marker"}
+{"event":"rollback","reason":"VERIFIER_FAILED:no-broken-marker","seq":6,"taskClass":"demo","taskId":"rollback-flow"}

@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "check": "oxlint --deny-warnings && tsc -b && prettier --check .",
     "format": "prettier --write .",
-    "demo:gateway": "pnpm -F @mandate/example-e2e demo"
+    "demo:gateway": "pnpm -F @mandate/example-e2e demo",
+    "replay": "pnpm -F @mandate/example-e2e replay"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

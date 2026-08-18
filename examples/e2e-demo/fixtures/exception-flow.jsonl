@@ -1,0 +1,13 @@
+{"event":"mint","jti":"jti#1","seq":0,"taskClass":"demo","taskId":"exception-flow","tool":"fs.read"}
+{"event":"mint","jti":"jti#2","seq":1,"taskClass":"demo","taskId":"exception-flow","tool":"fs.write"}
+{"event":"mint","jti":"jti#3","seq":2,"taskClass":"demo","taskId":"exception-flow","tool":"shell.exec"}
+{"event":"blocked","jti":"jti#2","reason":"TOOL_MISMATCH","seq":3,"taskClass":"demo","taskId":"exception-flow","tool":"git.push"}
+{"event":"exception_request","seq":4,"taskClass":"demo","taskId":"exception-flow","tool":"git.push"}
+{"event":"human_decision","human":{"decision":"approve","reason":"已人工确认变更范围"},"seq":5,"taskClass":"demo","taskId":"exception-flow","tool":"git.push"}
+{"event":"mint","jti":"jti#4","seq":6,"taskClass":"demo","taskId":"exception-flow","tool":"git.push"}
+{"event":"call","jti":"jti#4","seq":7,"taskClass":"demo","taskId":"exception-flow","tool":"git.push"}
+{"event":"ok","jti":"jti#4","meta":{"queued":"true"},"seq":8,"taskClass":"demo","taskId":"exception-flow","tool":"git.push"}
+{"event":"blocked","jti":"jti#4","reason":"VERIFY_CALLS_EXHAUSTED","seq":9,"taskClass":"demo","taskId":"exception-flow","tool":"git.push"}
+{"event":"verify","meta":{"exitCode":"0"},"reason":"passed","seq":10,"taskClass":"demo","taskId":"exception-flow","tool":"no-broken-marker"}
+{"event":"ok","jti":"jti#4","seq":11,"taskClass":"demo","taskId":"exception-flow","tool":"git.push"}
+{"event":"commit","meta":{"intents":"1","merged":"false"},"reason":"COMMITTED","seq":12,"taskClass":"demo","taskId":"exception-flow"}

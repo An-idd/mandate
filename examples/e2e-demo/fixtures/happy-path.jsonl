@@ -1,0 +1,9 @@
+{"event":"mint","jti":"jti#1","seq":0,"taskClass":"demo","taskId":"happy-path","tool":"fs.read"}
+{"event":"mint","jti":"jti#2","seq":1,"taskClass":"demo","taskId":"happy-path","tool":"fs.write"}
+{"event":"mint","jti":"jti#3","seq":2,"taskClass":"demo","taskId":"happy-path","tool":"shell.exec"}
+{"event":"call","jti":"jti#2","seq":3,"taskClass":"demo","taskId":"happy-path","tool":"fs.write"}
+{"event":"ok","jti":"jti#2","seq":4,"taskClass":"demo","taskId":"happy-path","tool":"fs.write"}
+{"event":"call","jti":"jti#1","seq":5,"taskClass":"demo","taskId":"happy-path","tool":"fs.read"}
+{"event":"ok","jti":"jti#1","seq":6,"taskClass":"demo","taskId":"happy-path","tool":"fs.read"}
+{"event":"verify","meta":{"exitCode":"0"},"reason":"passed","seq":7,"taskClass":"demo","taskId":"happy-path","tool":"no-broken-marker"}
+{"event":"commit","meta":{"intents":"0","merged":"true"},"reason":"COMMITTED","seq":8,"taskClass":"demo","taskId":"happy-path"}

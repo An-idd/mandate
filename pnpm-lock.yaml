@@ -41,6 +41,9 @@ importers:
       '@mandate/workspace':
         specifier: workspace:*
         version: link:../../packages/workspace
+      execa:
+        specifier: ^10.0.1
+        version: 10.0.1
 
   packages/compiler:
     dependencies:

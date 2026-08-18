@@ -4,8 +4,8 @@
 
 ## 当前状态
 
-> 下一个 milestone: M5（端到端 demo + 行为回归基线）
-> 最近交接: docs/HANDOFF.md — M4 workspace 完成（2026-08-18）
+> 下一个 milestone: M6（加固与收尾）
+> 最近交接: docs/HANDOFF.md — M5 端到端 demo 完成（2026-08-18）
 
 ---
 
@@ -58,9 +58,9 @@
 
 ## M5 — 端到端 demo + 行为回归基线（1 天）
 
-- [ ] SPEC §5 的五个剧本全部实现为可运行 demo + vitest 集成测试
-- [ ] 把五个剧本的 trace 存为 fixtures/，写一个 `pnpm replay` 脚本：重放剧本并 diff trace 序列（忽略 ts/digest），作为最早的行为回归门
-- [ ] README 的 Quickstart 一节按 demo 重写，命令逐条可复制执行
+- [x] SPEC §5 的五个剧本全部实现为可运行 demo + vitest 集成测试
+- [x] 把五个剧本的 trace 存为 fixtures/，写一个 `pnpm replay` 脚本：重放剧本并 diff trace 序列（忽略 ts/digest），作为最早的行为回归门
+- [x] README 的 Quickstart 一节按 demo 重写，命令逐条可复制执行
 
 验收：`pnpm demo:gateway` 输出五个剧本的通过报告；replay 在无改动时零 diff，在故意改一条 caveat 后能捕获到 diff。
 

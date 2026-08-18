@@ -244,3 +244,47 @@ commit 门的顺序与 SPEC 一致，且每一步的失败语义都有测试：
 gateway 的 `runIntent` 要接回工具注册表里的 handler ——
 目前 `beginTransaction` 只认注入的 `runIntent`，M5 负责把这根线接上。
 剧本 4（回滚流）直接用 `expectValue` 那种 shell verifier 就够，不必真跑 pnpm test。
+
+---
+
+## M5 — 端到端 demo + 行为回归基线（2026-08-18）
+
+### 本次做了什么
+
+`examples/e2e-demo` 14 个测试全绿，`pnpm demo:gateway` 五个剧本全过，`pnpm replay` 零 diff。
+
+- `world.ts`：把四个包接成一个可跑的世界——`parsePolicy` → `compile` →
+  `beginTransaction`（verifiers 来自 compile）→ `createGateway`（workspace 直接传 `Transaction`）
+  → 逐条 `mintGrant`。`runIntent` 从工具注册表里查 handler，M4 留下的那根线接上了。
+- `scenarios.ts`：SPEC §5 的五个剧本，每个返回一组具名 check。
+  demo 打印它们，vitest 断言它们全为真——**同一份剧本，两种消费方式**，不存在"demo 过了但测试没测"。
+- `normalize.ts` + `replay.ts`：归一化 + 逐行 diff，基线在 `examples/e2e-demo/fixtures/`。
+- `policies/demo.yaml`：限额压小、verifier 换成秒级 shell 断言，但代码路径与生产完全相同。
+
+### 归一化的取舍（细节在 ADR-0007）
+
+去掉 `ts` / `argsDigest` / `resultDigest` / `meta.commit` / `meta.durationMs`；
+`jti` 与 `meta.parent` 换成按**首次出现顺序**分配的 `jti#N` 别名。
+别名而不是直接删掉，是因为"哪几条事件同属一枚凭证""凭证按什么顺序铸造"本身就是授权语义。
+
+灵敏度有两条测试守着：把 `max_calls` 从 3 收到 1、把 `path_prefix` 从 `src` 改到 `other`，
+各自都必须产生 diff。实测收紧 max_calls 后 diff 正是 `call` → `blocked/VERIFY_CALLS_EXHAUSTED`。
+
+### 坑
+
+- **`--update` 要写成 `pnpm replay -- --update`**，少一个 `--` 参数就传不进去。
+  README 里写全了。
+- 剧本 3 的"被拒"用的是"拿 fs.write 的凭证硬闯 git.push"（→ `TOOL_MISMATCH`），
+  而不是不带 token 调用（那会是 `PARSE_MALFORMED`，演示不出"越权"的意思）。
+- demo policy 的 `path_prefix` 是 `{workspace}/src`，所以剧本 4 的 BROKEN 标记文件
+  必须写在 `src/` 下，verifier 也得写成 `test ! -e src/BROKEN.txt`——
+  否则写入会在 caveat 那一步就被挡下，根本走不到 verifier 门。
+- README 里那段 diff 示例是**真跑出来的**，不是手写的。
+
+### 下一步（M6）
+
+- 变异测试抽查：把 `verify` 里的六个检查逐一注释掉，确认每次至少一个测试红。
+  `pnpm replay` 也应该红——这是它作为回归门的价值证明，值得一并记录。
+- `docs/THREAT-MODEL.md`：ADR-0005 的"留给 M6 威胁模型的两条未防"已经写好了
+  （trace 不 fsync、check-to-use TOCTOU），直接搬过去再补齐其余。
+- ADR 已有 0001–0007，M6 只需检查有没有遗漏的决定。

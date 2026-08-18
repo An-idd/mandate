@@ -1,0 +1,8 @@
+{"event":"mint","jti":"jti#1","seq":0,"taskClass":"demo","taskId":"recovery-flow","tool":"fs.read"}
+{"event":"mint","jti":"jti#2","seq":1,"taskClass":"demo","taskId":"recovery-flow","tool":"fs.write"}
+{"event":"mint","jti":"jti#3","seq":2,"taskClass":"demo","taskId":"recovery-flow","tool":"shell.exec"}
+{"event":"call","jti":"jti#2","seq":3,"taskClass":"demo","taskId":"recovery-flow","tool":"fs.write"}
+{"event":"ok","jti":"jti#2","seq":4,"taskClass":"demo","taskId":"recovery-flow","tool":"fs.write"}
+{"event":"call","jti":"jti#2","seq":5,"taskClass":"demo","taskId":"recovery-flow","tool":"fs.write"}
+{"event":"ok","jti":"jti#2","seq":6,"taskClass":"demo","taskId":"recovery-flow","tool":"fs.write"}
+{"event":"rollback","reason":"剧本结束","seq":7,"taskClass":"demo","taskId":"recovery-flow"}

@@ -8,12 +8,14 @@
   "scripts": {
     "build": "tsc -b",
     "test": "vitest run",
-    "demo": "node dist/index.js"
+    "demo": "node dist/index.js",
+    "replay": "node dist/replay.js"
   },
   "dependencies": {
     "@mandate/compiler": "workspace:*",
     "@mandate/core": "workspace:*",
     "@mandate/gateway": "workspace:*",
-    "@mandate/workspace": "workspace:*"
+    "@mandate/workspace": "workspace:*",
+    "execa": "^10.0.1"
   }
 }

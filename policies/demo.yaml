@@ -1,0 +1,21 @@
+# 端到端 demo 用的 policy：限额压到小数字，verifier 用一条秒级的 shell 断言，
+# 这样五个剧本跑起来是秒级的，但走的是与生产完全相同的代码路径。
+task_class: demo
+tools:
+  - name: fs.read
+    caveats: [{ kind: path_prefix, value: '{workspace}/src' }]
+    read_only: true
+  - name: fs.write
+    caveats:
+      - { kind: path_prefix, value: '{workspace}/src' }
+      - { kind: max_calls, value: 3 }
+  - name: shell.exec
+    caveats:
+      - { kind: arg_matches, key: bin, pattern: '^(echo|git)$' }
+      - { kind: max_calls, value: 5 }
+  - name: git.push
+    granted: false
+    hint: '推送需人工批准，调用 mandate.request_exception 并说明理由'
+verifiers:
+  - { name: no-broken-marker, cmd: ['sh', '-c', 'test ! -e src/BROKEN.txt'], timeoutMs: 10000 }
+ttl_ms: 600000
