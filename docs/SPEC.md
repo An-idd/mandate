@@ -140,7 +140,8 @@ interface ToolSpec {
   handler: (args: Record<string, unknown>) => Promise<unknown>;
   pathArgs?: string[];        // 哪些参数是文件路径（用于 path_prefix 校验和重写）
   sideEffect?: boolean;       // true → 事务内不执行，入 intent 队列
-  readOnly?: boolean;         // true → 跳过工作区重写（读操作直接放行到真实位置需谨慎，默认 false）
+  readOnly?: boolean;         // 声明该工具不改文件。**不影响路径重写**——所有路径参数一律
+                              // 重写到工作区，否则读会绕开自己刚写的内容（ADR-0005 第 3 款）
 }
 ```
 
@@ -153,13 +154,22 @@ interface ToolSpec {
 4. caveats: core.checkCaveats
 5. rewrite: pathArgs 中的路径重写到当前事务工作区（见 workspace）
    - 重写后必须再做一次 realpath 前缀断言，防 ../ 与 symlink 逃逸
+   - 断言不得对 `..` 做词法折叠：内核先解 symlink 再解 `..`，折叠会把逃逸藏起来。
+     出现 `..` / `.` 分段一律拒（ADR-0005 第 6 款）
 6. execute: sideEffect ? 入队(intent) : 调用 handler
 7. trace: 全程每步落 TraceEvent；成功记 argsDigest 与 resultDigest
 ```
 
 ### 2.3 状态
 
-gateway 维护内存态 + 崩溃恢复：`jti → callCount` 与吊销集合。Phase 1 用"trace 重放重建"实现恢复（启动时扫当前 task 的 JSONL 数出 call 次数），不引数据库。
+gateway 维护内存态 + 崩溃恢复，两者来源不同（ADR-0005 第 1 款）：
+
+- `jti → callCount`：从 trace 重放重建（启动时扫当前 task 的 JSONL 数出 `call` 事件），trace 是**账本**，记"发生过什么"
+- 吊销集合：从控制面 sidecar `state/revocations.jsonl` 全量加载，它是**登记簿**，记"此刻什么在生效"
+
+两者都只追加，都不引数据库。吊销**不进 trace**——账本只增不改、永久保留，登记簿的条目会随凭证过期失去意义，生命周期不同。Phase 1 不提供解吊销（想恢复权限就重新 mint，parent 链留审计痕迹）。
+
+`call` 事件在门禁全过、handler 执行**之前**落盘：崩溃时宁可多算一次（ADR-0005 第 2 款）。
 
 ### 2.4 request_exception 工具（内建）
 
@@ -173,7 +183,11 @@ gateway 维护内存态 + 崩溃恢复：`jti → callCount` 与吊销集合。P
 }
 ```
 
-行为：落 `exception_request` trace → 调用注入的 `HumanApprover` 接口（Phase 1 提供两个实现：CLI stdin 确认、以及测试用的自动 approver）→ 批准则 mint 一枚 `single_use` 凭证返回给 agent，拒绝则返回结构化拒绝理由。被拒不消耗任何配额。
+行为：落 `exception_request` trace → 调用注入的 `HumanApprover` 接口（Phase 1 提供两个实现：CLI stdin 确认、以及测试用的自动 approver）→ 批准则 mint 一枚 `single_use` 凭证返回给 agent，拒绝则返回结构化拒绝理由。被拒不消耗任何**工具**配额。
+
+元工具本身有独立配额：每 task 至多 `MAX_EXCEPTION_REQUESTS`（5）次申请，**含被拒的**。超限后元工具直接返回 `EXCEPTION_QUOTA_EXHAUSTED` 且不惊动审批人——否则 agent 可以用申请轰炸人工审批通道，制造审批疲劳（ADR-0005 第 5 款）。该计数同样从 trace 重放（数 `exception_request` 事件），跨重启保留。
+
+调用约定：元工具**必须不带 token**（它本来就是没凭证时用的），携带 token 调用直接拒绝。
 
 ---
 
@@ -184,7 +198,7 @@ gateway 维护内存态 + 崩溃恢复：`jti → callCount` 与吊销集合。P
 ```typescript
 interface Transaction {
   id: string;                          // = taskId
-  root: string;                        // worktree 绝对路径
+  root: string;                        // worktree 绝对路径。所有路径参数重写后都必须落在这里
   rewrite(path: string): string;       // 逻辑路径 → 工作区内真实路径
   queueIntent(i: SideEffectIntent): void;
   commit(): Promise<Result<CommitReport, CommitFailure>>;
@@ -288,6 +302,6 @@ demo 同时是集成测试（vitest 跑同一套剧本）。
 
 ## 7. 开放问题（遇到时在 docs/ADR/ 记录决定，不要静默选择）
 
-- readOnly 工具是否允许读工作区之外（当前倾向：默认不允许，policy 显式开）
+- ~~readOnly 工具是否允许读工作区之外~~ → 已决，见 ADR-0005 第 3 款（**不允许**：readOnly 与写工具走同一条重写路径，读的就是 worktree）
 - ~~arg_matches 的正则 DoS 防护~~ → 已决，见 ADR-0002（长度上限 + 嵌套量词静态探测，不引 re2）
 - trace 文件的滚动与归档策略

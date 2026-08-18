@@ -72,6 +72,9 @@ importers:
       '@mandate/workspace':
         specifier: workspace:*
         version: link:../workspace
+      zod:
+        specifier: ^4.4.3
+        version: 4.4.3
 
   packages/workspace:
     dependencies:

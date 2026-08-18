@@ -4,8 +4,8 @@
 
 ## 当前状态
 
-> 下一个 milestone: M3（gateway: 执行管道）
-> 最近交接: docs/HANDOFF.md — M2 compiler 完成（2026-08-18）
+> 下一个 milestone: M4（workspace: 事务与 verifier 门）
+> 最近交接: docs/HANDOFF.md — M3 gateway 完成（2026-08-18）
 
 ---
 
@@ -39,11 +39,11 @@
 
 ## M3 — gateway: 执行管道（2 天）
 
-- [ ] 工具注册表 + 七步管道（SPEC 2.2），每步失败路径都有测试
-- [ ] 路径重写 + realpath 逃逸断言（symlink 攻击用例必须有）
-- [ ] callCount / revoked 内存态 + trace 重放恢复
-- [ ] request_exception 内建工具 + CLI approver + 测试 approver
-- [ ] trace JSONL 落盘，seq 单调性测试
+- [x] 工具注册表 + 七步管道（SPEC 2.2），每步失败路径都有测试
+- [x] 路径重写 + realpath 逃逸断言（symlink 攻击用例必须有）
+- [x] callCount / revoked 内存态 + trace 重放恢复
+- [x] request_exception 内建工具 + CLI approver + 测试 approver
+- [x] trace JSONL 落盘，seq 单调性测试
 
 验收：构造 20 个恶意调用剧本（篡改 token、过期、越权路径、超次、未知 caveat、symlink 逃逸等）全部被拒且各有对应 trace 事件；崩溃恢复测试通过（kill 后重启 callCount 正确）。
 

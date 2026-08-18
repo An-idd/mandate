@@ -123,3 +123,65 @@ vitest / oxlint / prettier 就位，GitHub Actions CI（install → check → te
 `grants` 逐条 `mint`，`readOnly` 进工具注册表，`verifiers` 转手给 workspace。
 注意 SPEC §2.2 第 5 步的 realpath 断言是 gateway 的活，core 的 `path_prefix`
 只做纯字符串比较（ADR-0003 第 5 条），symlink 逃逸用例必须在 gateway 这层写。
+
+---
+
+## M3 — gateway: 执行管道（2026-08-18）
+
+### 本次做了什么
+
+`packages/gateway` 91 个测试全绿，五个源文件覆盖率全 100%。先写了 67 个全红的测试
+（30 条恶意剧本 + 正常流 + 恢复 + 豁免），确认剧本清单后才动实现。
+
+- `gateway.ts`：SPEC §2.2 的七步管道。20 个原因码，每步每种拒绝各一个，全部进 `TraceEvent.reason`。
+- `trace-sink.ts`：JSONL 追加写 + seq 续号 + `replayCallCounts`（只数 `call`）。
+- `revocations.ts`：控制面 sidecar `state/revocations.jsonl`。
+- `approver.ts`：`autoApprover`（测试）与 `cliApprover`（stdin，看不懂/关闭都按拒绝）。
+- `testkit.ts`：真实临时目录 + 两条指向 `/etc` 的 symlink 诱饵，恶意剧本跑在真文件系统上。
+
+### 六个决定都在 ADR-0005，这里只说最容易踩的两条
+
+- **吊销走独立 sidecar，不进 trace**。账本（发生过什么）与登记簿（此刻什么在生效）
+  生命周期不同，混在一起即便兼容性无虞也是错的归属。纯内存吊销被否掉的理由更硬：
+  它会造出一个会说谎的安全控制——操作员信任了一个重启后自动失效的 `revoke()`。
+- **元工具有独立配额（5 次/task，含被拒）且超限不惊动审批人**。SPEC 的"被拒不消耗配额"
+  约束的是工具配额；照字面执行会让 agent 能用申请轰炸人工审批通道，制造审批疲劳。
+
+### 坑
+
+- **`Omit<TraceEvent, ...>` 会丢掉字段**：`TraceEvent` 是 zod `looseObject` 推出来的，
+  带索引签名，`Omit` 之后展开只剩索引签名，`event` 就"消失"了。
+  解法是 `Omit<...> & Pick<TraceEvent, 'event'>`，并在构造时显式写 `event: body.event`。
+- **realpath 断言不能用 `existsSync`**：它跟随符号链接，悬空 symlink 会被判为"不存在"，
+  于是回退到父目录、把链接名当普通段拼回去 → 误判为在根内。
+  正确做法是 `lstatSync` 判存在、`realpathSync` 失败即拒。
+- **恢复测试里别用旧的 `trace` 对象断言**：重启后的 gateway 用的是新 sink 实例，
+  旧 sink 的内存数组不会更新，要直接读文件。
+- `insideRoot` 里 `parent === probe` 的守卫在 posix 下不可达（向上一定走到 `/`），
+  用 `/* v8 ignore next */` 标注并写明理由，没有为了凑覆盖率去删防御代码。
+
+### 复审后补的三处（都是"机制在场但语义撒谎"型）
+
+1. **吊销 fsync + 级联**。只 append 不 fsync，掉电就复活——窗口从"必然"缩到"几毫秒"，
+   但立论是操作员的信念不能被背叛，信念不区分窗口大小。级联更要命：`attenuate`
+   的子凭证是新 jti，只吊父等于没吊。现在 `revoke()` 沿谱系展开写入（谱系从 trace 的
+   `attenuate` 事件重放），verify 仍是 O(1) 查集合。自环有 `seen` 守卫，有测试。
+2. **readOnly 改为也走重写**。跳过重写会打破 read-your-writes：写进 worktree、
+   读回原库旧版本，agent 基于自己刚被否定的写入继续推理。这是正确性洞，
+   且以最难调试的方式出现（每一步都"成功"）。连带把 `logicalRoot` 从
+   `WorkspaceBinding` 撤掉——它的唯一动机就是给旧版 readOnly 当基准。
+3. **缺失段禁止 `..` / `.`**。原来先 `resolve()` 做词法折叠，
+   而 `link-dir/../passwd` 折成工作区内的 `passwd` 看着安全、内核实际落到 `/passwd`——
+   折叠会把逃逸藏起来。现在一律拒，不折叠。
+
+测试 91 → 102。
+
+### 下一步（M4）
+
+`packages/workspace` 的 `Transaction` 要实现 gateway 的 `WorkspaceBinding` 接口
+（`root` / `rewrite` / `queueIntent`，SPEC §3.1 已同步）。
+**worktree 初始化要负责 untracked 文件**（`node_modules` 等 post-create 装依赖）——
+readOnly 现在读的是 worktree，缺依赖会直接暴露成读不到文件，别再想着"读原库"绕过去。
+`execa` 还没装。verifier 列表从 compiler 的 `compile().verifiers` 拿，
+注意 Hard rule #4：workspace 不得提供任何运行时改 verifier 的 API。
+`SideEffectIntent` 的形状已经在 gateway 侧定死了，M4 直接复用别另起一份。
