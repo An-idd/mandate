@@ -1,0 +1,25 @@
+{
+  "name": "mandate",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.22.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "tsc -b && pnpm -r test",
+    "test:watch": "vitest",
+    "check": "oxlint --deny-warnings && tsc -b && prettier --check .",
+    "format": "prettier --write .",
+    "demo:gateway": "pnpm -F @mandate/example-e2e demo"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@vitest/coverage-v8": "^3.0.0",
+    "oxlint": "^1.78.0",
+    "prettier": "^3.4.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

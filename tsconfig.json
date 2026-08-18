@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/compiler" },
+    { "path": "packages/workspace" },
+    { "path": "packages/gateway" },
+    { "path": "examples/e2e-demo" }
+  ]
+}
