@@ -10,4 +10,5 @@ export {
   serializeEvent,
   parseEvent,
   type TraceEvent,
+  type TraceEventBody,
 } from './trace.js';

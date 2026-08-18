@@ -40,6 +40,16 @@ export const traceEventSchema = z.looseObject({
 
 export type TraceEvent = z.infer<typeof traceEventSchema>;
 
+/**
+ * 事件体：ts/taskId/taskClass/seq 由落盘方补齐。gateway 与 workspace 共用。
+ * 用 Pick 逐字段列出而不是 Omit——TraceEvent 是 looseObject，带索引签名，
+ * Omit 之后只剩索引签名，具名字段会全部消失。
+ */
+export type TraceEventBody = Pick<
+  TraceEvent,
+  'event' | 'tool' | 'jti' | 'argsDigest' | 'reason' | 'human' | 'meta'
+>;
+
 /** 一条 JSONL 行（不含换行）。key 顺序确定，供 M5 的 replay diff 使用。 */
 export function serializeEvent(event: TraceEvent): string {
   return canonicalize(event);

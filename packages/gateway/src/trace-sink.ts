@@ -36,7 +36,6 @@ export function jsonlTraceSink(options: {
     append(body) {
       const event: TraceEvent = {
         ...body,
-        event: body.event,
         ts: now().toISOString(),
         taskId: options.taskId,
         taskClass: options.taskClass,

@@ -1,4 +1,5 @@
-import type { Caveat, TraceEvent } from '@mandate/core';
+import type { Caveat, TraceEvent, TraceEventBody } from '@mandate/core';
+import type { Transaction } from '@mandate/workspace';
 
 export interface ToolSpec {
   name: string;
@@ -14,20 +15,11 @@ export interface ToolSpec {
   readOnly?: boolean;
 }
 
-export interface SideEffectIntent {
-  tool: string;
-  args: Record<string, unknown>;
-  jti: string;
-  queuedAt: string;
-}
+// 队列形状与事务接口都由 @mandate/workspace 定义，这里不另起一份
+export type { SideEffectIntent } from '@mandate/workspace';
 
-/** M4 的 Transaction 会实现这个接口；gateway 只依赖这四样 */
-export interface WorkspaceBinding {
-  /** 事务工作区绝对路径，所有路径参数重写后都必须落在这里 */
-  root: string;
-  rewrite(logicalPath: string): string;
-  queueIntent(intent: SideEffectIntent): void;
-}
+/** gateway 只用得到 Transaction 的这三样 */
+export type WorkspaceBinding = Pick<Transaction, 'root' | 'rewrite' | 'queueIntent'>;
 
 export interface ExceptionRequest {
   blockedAction: string;
@@ -82,10 +74,6 @@ export interface CallDenied {
 /** 元工具被批准时 result 是新铸的 single_use 凭证 */
 export type CallOutcome =
   { ok: true; value: { result: unknown; queued: boolean } } | { ok: false; reason: CallDenied };
-
-/** gateway 传给 sink 的事件体，ts/taskId/taskClass/seq 由 sink 补齐 */
-export type TraceEventBody = Omit<TraceEvent, 'ts' | 'taskId' | 'taskClass' | 'seq'> &
-  Pick<TraceEvent, 'event'>;
 
 export interface TraceSink {
   append(body: TraceEventBody): void;

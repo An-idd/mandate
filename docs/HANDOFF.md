@@ -196,3 +196,51 @@ readOnly 现在读的是 worktree，缺依赖会直接暴露成读不到文件�
 `execa` 还没装。verifier 列表从 compiler 的 `compile().verifiers` 拿，
 注意 Hard rule #4：workspace 不得提供任何运行时改 verifier 的 API。
 `SideEffectIntent` 的形状已经在 gateway 侧定死了，M4 直接复用别另起一份。
+
+---
+
+## M4 — workspace: 事务与 verifier 门（2026-08-18）
+
+### 本次做了什么
+
+`packages/workspace` 54 个测试全绿，`transaction.ts` / `verifier.ts` 覆盖率 100%。
+全部跑在**真实的临时 git 仓库**上（`git init -b main` + 一个初始提交），
+worktree、分支、merge、冲突都是真的，没有 mock git。
+
+- `transaction.ts`：`beginTransaction` → `Transaction { id, root, rewrite, queueIntent, commit, rollback }`
+- `verifier.ts`：`runVerifier`（三态）/ `runVerifiers`（顺序执行，遇到第一个不通过即停）
+- `types.ts`：`SideEffectIntent` / `Transaction` 等类型的归属地，gateway 直接复用
+
+commit 门的顺序与 SPEC 一致，且每一步的失败语义都有测试：
+**verifier 全绿 → git add + commit → merge --no-ff → 逐条执行 intent 队列 → 落 commit trace**。
+
+### 决定都在 ADR-0006，这里只提两条最容易踩的
+
+- **verifier 跑的是还没 git add 的工作树**。先验再 commit，失败路径就只是"删掉 worktree"，
+  没有任何需要撤销的 git 对象。先 commit 再验的话，失败时要收拾一个已存在的提交。
+- **Hard rule #4 靠"拷贝 + 冻结 + 无成员"三件套落实**，不是靠"不提供 API"这句话。
+  三条测试钉住：`Object.keys(tx)` 恰好六个成员且没有一个名字沾 `verif`；
+  begin 之后清空调用方的数组无效；begin 之后改调用方的 spec 对象也无效。
+  拷贝之前，传引用就等于给了一个隐式写入口。
+
+### 坑
+
+- **`Omit<TraceEvent, ...>` 是个隐藏 bug**（M3 就埋下了，这次才暴露）。`TraceEvent` 是
+  zod `looseObject`，带索引签名，`Omit` 之后具名字段全部消失，`meta` / `reason` 退化成
+  索引签名上的 `any`——写测试断言 `event.meta?.['commit']` 时 tsc 才报出来。
+  已把 `TraceEventBody` 上移到 core 并改成 `Pick` 逐字段列出，gateway 与 workspace 共用。
+- **git 需要提交身份**。fixture 与实现里的 commit / merge 都用 `-c user.name=... -c user.email=...`
+  显式带上，不依赖开发机的全局 git 配置，否则 CI 上会挂。
+- **`git worktree add` 要求分支不存在**，所以同一个 task id 开两次事务会直接抛——
+  这是对的（有测试），但意味着重试要换 id。
+- 冲突测试是真冲突：两个事务改同一文件，先提交的赢，后提交的拿 `MERGE_FAILED`，
+  主分支停在第一个且工作树干净。
+
+### 下一步（M5）
+
+五个剧本要把四个包串起来：`compile()` 的 verifiers 喂给 `beginTransaction`，
+`grants` 逐条 `mintGrant`，`Transaction` 直接当 gateway 的 `WorkspaceBinding`
+（类型上已经是 `Pick<Transaction, ...>`，不用适配层）。
+gateway 的 `runIntent` 要接回工具注册表里的 handler ——
+目前 `beginTransaction` 只认注入的 `runIntent`，M5 负责把这根线接上。
+剧本 4（回滚流）直接用 `expectValue` 那种 shell verifier 就够，不必真跑 pnpm test。

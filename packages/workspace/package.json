@@ -7,9 +7,10 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@mandate/core": "workspace:*"
+    "@mandate/core": "workspace:*",
+    "execa": "^10.0.1"
   }
 }

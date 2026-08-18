@@ -4,8 +4,8 @@
 
 ## 当前状态
 
-> 下一个 milestone: M4（workspace: 事务与 verifier 门）
-> 最近交接: docs/HANDOFF.md — M3 gateway 完成（2026-08-18）
+> 下一个 milestone: M5（端到端 demo + 行为回归基线）
+> 最近交接: docs/HANDOFF.md — M4 workspace 完成（2026-08-18）
 
 ---
 
@@ -49,10 +49,10 @@
 
 ## M4 — workspace: 事务与 verifier 门（2 天）
 
-- [ ] begin/rewrite/commit/rollback 完整生命周期（真实 git 仓库 fixture 上测）
-- [ ] verifier 执行：通过 / 失败 / 超时三态
-- [ ] 副作用队列：事务内不执行、commit 后按序执行、失败逐条上报
-- [ ] commit/rollback 的 trace 事件完整
+- [x] begin/rewrite/commit/rollback 完整生命周期（真实 git 仓库 fixture 上测）
+- [x] verifier 执行：通过 / 失败 / 超时三态
+- [x] 副作用队列：事务内不执行、commit 后按序执行、失败逐条上报
+- [x] commit/rollback 的 trace 事件完整
 
 验收：故意提交破坏测试的变更 → 主分支 `git log` 与工作树均无痕迹，worktree 目录不存在；并行两个事务互不污染。
 

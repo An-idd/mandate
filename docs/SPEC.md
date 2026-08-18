@@ -205,10 +205,36 @@ interface Transaction {
   rollback(reason: string): Promise<void>;
 }
 
+// verifier 套件只在 begin 时传一次，Transaction 上没有任何读写它的成员（Hard rule #4）
+function beginTransaction(options: {
+  id: string;
+  repo: string;
+  verifiers?: readonly VerifierSpec[];   // 会被拷贝并冻结
+  trace?: { append(body: TraceEventBody): void };
+  runIntent?: (i: SideEffectIntent) => Promise<unknown>;  // handler 住在 gateway，由编排方注入
+  now?: () => Date;
+  tmpRoot?: string;
+}): Promise<Transaction>;
+
+interface CommitReport {
+  commit: string;          // merge 后的 HEAD；工作区无变更时是原 HEAD
+  merged: boolean;         // false = 工作区没有任何改动，不造空提交
+  verifiers: VerifierResult[];
+  intents: IntentResult[];
+}
+
+type CommitFailure =
+  | { code: "VERIFIER_FAILED"; verifiers: VerifierResult[] }
+  | { code: "MERGE_FAILED"; detail: string }   // 冲突：merge --abort，不执行 intents（ADR-0006）
+  | { code: "CLOSED"; detail: string };        // 事务已提交或已回滚，不可重入
+
 // begin: git worktree add <tmp>/task-{id} -b mandate/task-{id}
-// commit 流程: 运行 verifier 套件 → 全绿 → git merge（--no-ff）→ 逐条执行 intent 队列 → 落 commit trace
+// commit 流程: 运行 verifier 套件（跑的是 worktree 工作树状态，不必先 commit）→ 全绿
+//             → git add -A + commit → git merge（--no-ff）→ 逐条执行 intent 队列 → 落 commit trace
+//             → 清理 worktree 与分支（事务已结束，变更已在 merge commit 里）
 //             任一 verifier 失败 → 不 merge、不执行 intents、落 rollback trace、worktree remove --force
-// rollback: worktree remove --force + branch -D，intent 队列直接丢弃
+//             merge 冲突 → merge --abort、不执行 intents、按 rollback 处理
+// rollback: worktree remove --force + branch -D，intent 队列直接丢弃。幂等。
 ```
 
 ### 3.2 Verifier
@@ -219,12 +245,24 @@ interface VerifierSpec {
   cmd: string[];              // 在 worktree 根执行，退出码 0 为通过
   timeoutMs: number;
 }
+
+interface VerifierResult {
+  name: string;
+  status: "passed" | "failed" | "timeout";   // 超时独立成一态，不混进 failed
+  exitCode: number | null;
+  durationMs: number;
+}
 ```
-verifier 列表来自 policy 文件（见 4），由 workspace 读取执行。**不提供任何运行时修改 verifier 的 API**（Hard rule #4）。
+verifier 列表来自 policy 文件（见 4），由 workspace 读取执行。**不提供任何运行时修改 verifier 的 API**（Hard rule #4）：
+套件只在 `beginTransaction` 时传入一次，会被拷贝并冻结，`Transaction` 上没有任何暴露它的成员。
+
+套件顺序执行，**遇到第一个不通过即停**——后面的门没有意义。命令不存在、命令为空一律算 `failed`：跑不起来的门等于没有门（ADR-0006）。
 
 ### 3.3 副作用队列
 
-`SideEffectIntent = { tool: string; args; jti; queuedAt }`。commit 时按入队顺序执行原 handler；执行失败不回滚已 merge 的文件变更（Phase 1 简化），但必须落 `error` trace 并在 CommitReport 里逐条报告。
+`SideEffectIntent = { tool: string; args; jti; queuedAt }`（由 `@mandate/workspace` 定义，gateway 直接复用同一份类型）。commit 时按入队顺序执行原 handler；执行失败不回滚已 merge 的文件变更（Phase 1 简化），**也不阻断后续 intent**，但必须落 `error` trace 并在 CommitReport 里逐条报告。
+
+没有注入 `runIntent` 时，每条 intent 记为 `error` / `NO_RUNNER`——不能假装执行过。
 
 ---
 
