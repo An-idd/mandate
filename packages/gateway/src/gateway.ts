@@ -164,7 +164,9 @@ export function createGateway(options: GatewayOptions): Gateway {
   // 崩溃恢复：内存态从 trace 重放，吊销集从控制面 sidecar 加载（ADR-0005 第 1 款）
   const counts = replayCallCounts(trace.read());
 
-  // 谱系：parent jti → 子 jti[]，用于吊销级联。同样从 trace 重放（attenuate 事件）
+  // 谱系：parent jti → 子 jti[]，用于吊销级联。从 trace 重放。
+  // 约定（ADR-0005 第 1(b) 款）：attenuate 事件的 jti 记**子**，meta.parent 记**父**——
+  // TraceEvent 只有一个 jti 字段，一条边需要两端，缺了这个约定级联就无从展开。
   const children = new Map<string, string[]>();
   const linkChild = (parent: string, child: string): void => {
     children.set(parent, [...(children.get(parent) ?? []), child]);
@@ -347,10 +349,24 @@ export function createGateway(options: GatewayOptions): Gateway {
     }
   }
 
+  /**
+   * 衰减服务入口。core 的 attenuate 是不碰登记簿的纯函数，
+   * 所以"先跑完整 verify（含 revoked）"是服务层的义务——否则持有已吊销父凭证的一方
+   * 可以靠"生孩子"造出不在登记簿里的新 jti，把吊销掉的权限复活（ADR-0005 第 1(b) 款）。
+   */
   function attenuate(
     token: MandateToken,
     add: { caveats?: Caveat[]; ttlMs?: number },
   ): Result<MandateToken, AttenuateFailure> {
+    const gate = verify(token, {
+      secret,
+      now: now(),
+      callCount,
+      revoked: revocations.isRevoked,
+    });
+    if (!gate.ok) {
+      return { ok: false, reason: { code: 'SOURCE_INVALID', detail: gate.reason.code } };
+    }
     const result = attenuateToken(token, add, secret, { now: now() });
     if (!result.ok) return result;
     linkChild(token.jti, result.value.jti);

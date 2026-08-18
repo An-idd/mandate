@@ -218,6 +218,61 @@ describe('崩溃恢复：从 trace 重放 callCount（SPEC §2.3）', () => {
     expect(outcome.ok === false && outcome.reason.code).toBe('VERIFY_REVOKED');
   });
 
+  test('已吊销的凭证不能再衰减（否则能靠"生孩子"复活权限）', () => {
+    const parent = grant([{ kind: 'path_prefix', value: h.repo }]);
+    h.gateway.revoke(parent.jti, { reason: 'human_recall', by: 'cli-approver' });
+
+    const child = h.gateway.attenuate(parent, { caveats: [{ kind: 'single_use', value: true }] });
+    expect(child.ok).toBe(false);
+    expect(child.ok === false && child.reason.code).toBe('SOURCE_INVALID');
+    expect(child.ok === false && child.reason).toMatchObject({ detail: 'REVOKED' });
+  });
+
+  test('吊销后不能衰减这条约束跨重启保持', () => {
+    const parent = grant([{ kind: 'path_prefix', value: h.repo }]);
+    h.gateway.revoke(parent.jti);
+    const revived = h.restart();
+    expect(revived.attenuate(parent, { caveats: [{ kind: 'single_use', value: true }] }).ok).toBe(
+      false,
+    );
+  });
+
+  test('谱系约定（jti 记子、meta.parent 记父）确实写进了 trace', () => {
+    const parent = grant([]);
+    const child = h.gateway.attenuate(parent, { caveats: [{ kind: 'single_use', value: true }] });
+    if (!child.ok) return;
+    const event = h.trace.read().find((e) => e.event === 'attenuate');
+    expect(event?.jti).toBe(child.value.jti);
+    expect(event?.meta?.['parent']).toBe(parent.jti);
+  });
+
+  test('三代委托链：重启后吊销祖父，三代全进登记簿', async () => {
+    const grandparent = grant([{ kind: 'path_prefix', value: h.repo }]);
+    const parent = h.gateway.attenuate(grandparent, {
+      caveats: [{ kind: 'max_calls', value: 3 }],
+    });
+    if (!parent.ok) return;
+    const child = h.gateway.attenuate(parent.value, {
+      caveats: [{ kind: 'single_use', value: true }],
+    });
+    if (!child.ok) return;
+
+    // 重启：谱系必须完全从 trace 的 attenuate 事件重建
+    const revived = h.restart();
+    revived.revoke(grandparent.jti, { reason: 'human_recall', by: 'cli-approver' });
+
+    const ledger = readFileSync(join(h.stateDir, 'revocations.jsonl'), 'utf8');
+    for (const jti of [grandparent.jti, parent.value.jti, child.value.jti]) {
+      expect(ledger).toContain(`"jti":"${jti}"`);
+    }
+    const outcome = await revived.handle({
+      token: child.value,
+      tool: 'fs.write',
+      args: { path: join(h.repo, 'a.txt'), content: 'x' },
+    });
+    expect(outcome.ok === false && outcome.reason.code).toBe('VERIFY_REVOKED');
+  });
+
   test('衰减失败时不登记谱系，也不落 attenuate 事件', () => {
     const parent = grant([]);
     const bad = h.gateway.attenuate(parent, {});

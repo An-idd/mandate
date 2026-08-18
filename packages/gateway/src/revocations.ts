@@ -28,11 +28,12 @@ export function jsonlRevocationStore(options: { dir: string; now?: () => Date })
   const now = options.now ?? ((): Date => new Date());
   mkdirSync(options.dir, { recursive: true });
   const file = join(options.dir, 'revocations.jsonl');
+  let fileExists = existsSync(file);
 
   const entries: RevocationEntry[] = [];
   const revoked = new Set<string>();
 
-  if (existsSync(file)) {
+  if (fileExists) {
     for (const [i, line] of readFileSync(file, 'utf8').split('\n').entries()) {
       if (line.trim() === '') continue;
       let raw: unknown;
@@ -70,6 +71,17 @@ export function jsonlRevocationStore(options: { dir: string; now?: () => Date })
         fsyncSync(fd);
       } finally {
         closeSync(fd);
+      }
+      // 首次创建时目录项本身也要 fsync：部分文件系统上只 fsync 文件 fd，
+      // 掉电后整个文件会消失。低频路径，不做平台兜底——真失败就该响
+      if (!fileExists) {
+        const dirFd = openSync(options.dir, 'r');
+        try {
+          fsyncSync(dirFd);
+        } finally {
+          closeSync(dirFd);
+        }
+        fileExists = true;
       }
       entries.push(entry);
       revoked.add(jti);

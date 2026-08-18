@@ -174,7 +174,18 @@ vitest / oxlint / prettier 就位，GitHub Actions CI（install → check → te
    而 `link-dir/../passwd` 折成工作区内的 `passwd` 看着安全、内核实际落到 `/passwd`——
    折叠会把逃逸藏起来。现在一律拒，不折叠。
 
-测试 91 → 102。
+**复审第二轮又补了级联的闭合性**：级联只覆盖"吊销那一刻已存在的后代"，
+还有两条路能长出新后代——
+
+- `Gateway.attenuate` 现在**先跑完整 verify（含 revoked）**才允许衰减。
+  core 的 `attenuate` 是不碰登记簿的纯函数，这是服务层的义务；不堵的话，
+  持有已吊销父凭证的一方能靠"生孩子"造出不在登记簿里的新 jti。
+  Phase 2 给 sub-agent 发窄凭证时会有更多衰减入口，这条义务对所有入口成立。
+- 谱系的记录约定写进 ADR 并加了测试：`attenuate` 事件的 `jti` 记子、`meta.parent` 记父。
+  `TraceEvent` 只有一个 `jti`，一条边需要两端——没这个约定，"从 trace 重放谱系"就是空话。
+- 登记簿首次创建时连**目录项**一起 fsync（只 fsync 文件 fd，掉电后文件可能整个消失）。
+
+测试 91 → 106。
 
 ### 下一步（M4）
 
